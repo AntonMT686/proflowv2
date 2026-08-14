@@ -1,7 +1,32 @@
 # CHANGELOG.md — Project History
 
 > Meaningful project-level changes documented chronologically.
-> Last updated: 2026-08-13
+> Last updated: 2026-08-14
+
+---
+
+## [Unreleased] — Session 2026-08-14 (Admin Git Config)
+
+### Admin Module — Per-Project Git Configuration Page
+
+#### Added
+
+- **Git Config page implemented** — `admin/default/git-config?projectId=N` was a stub ("Content coming soon") behind a working save action; now a full form: provider (GitLab/GitHub/Bitbucket/Azure), server URL, access token (keep-if-blank), group/namespace, repository name, default branch, branch prefix, webhook URL, active toggle — in the standard admin `pf-*` style with provider icons/placeholders and a usage info panel
+- **Test Connection** — new AJAX action `git-config-test` reuses the development module's `GitService`: node git service health check + remote verification (`ls-remote`) against the *posted* (unsaved) form values; stored token used when the field is left blank
+- **Remove Configuration** — new POST-only `git-config-remove` action with confirmation + audit log
+- **Global token fallback** — `GitService::resolveToken()`: when a project's `git_config.access_token` is empty, the active GitLab/GitHub token from Admin → Integrations (`tool_integrations`) is used automatically for clone/push auth, PR create/merge, and Test Connection; a project-level token always wins when set. Git Config page shows the token source ("configured for this project" / "using global token").
+
+#### Fixed
+
+- **Save action hardened** — 404 on unknown project, provider whitelist validation, required `server_url` + `repository_name`, blank access token no longer wipes the stored token, and all columns now saved (`branch_prefix`, `webhook_url`, `is_active` — previously silently dropped)
+- **Project-config summary card** — now shows branch prefix and an Inactive badge
+- **`GitService::isAvailable()`** — clear message when the node server predates the git routes ("restart node-app/server.js") instead of "Unexpected response"
+- **`GitConfig` model** — `getProviderOptions()` / `getProviderLabel()` helpers
+- **GitHub integration test always failed with HTTP 403** — `testGitHub()` sent no `User-Agent`, which GitHub's API rejects with 403 ("Request forbidden by administrative rules"); now sends `ProFlow-Admin/2.0` and surfaces GitHub's actual response message on failure. Verified live: `github` and `gitlab` integration tests both pass.
+
+#### Validation
+
+- PHP lint clean; browser-free e2e via authenticated curl: page render, validation rejections (missing repo, invalid provider), save + DB row verified, blank-token preservation, test-connection graceful failure (node git routes not loaded in the running server), POST-only remove, audit log entries, admin pages regression (index/projects/integrations 200). DB left in pre-test state (no config row for project 1).
 
 ---
 

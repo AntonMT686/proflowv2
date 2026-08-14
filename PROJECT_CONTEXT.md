@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md — ProFlow v2.0
 
 > Master project knowledge document. Source of truth for architecture, modules, and implementation.
-> Last updated: 2026-08-11
+> Last updated: 2026-08-14
 
 ---
 
@@ -232,13 +232,13 @@ Yii2 Application (config/web.php)
 | **Route** | `/admin/default/*`, `/admin/user-manual/*` |
 | **Access** | Admin, PM, TL |
 | **Status** | Complete |
-| **Controllers** | `DefaultController` (20 actions), `UserManualController` (7 actions) |
+| **Controllers** | `DefaultController` (22 actions), `UserManualController` (7 actions) |
 
 **Features:**
 - User management (CRUD, activate/deactivate)
 - Project management (CRUD, auto-generated project codes PRJ-NNN)
 - Project member management (add/remove members with project roles)
-- Git configuration per project (GitLab/GitHub/Bitbucket/Azure providers)
+- Git configuration per project (GitLab/GitHub/Bitbucket/Azure providers, connection test, branch prefix)
 - Tool integrations (Jira, GitLab, GitHub, OnlyOffice, LDAP, Slack, Teams, MPP)
 - Master data configuration (key-value config with groups)
 - User manual management (upload PDF/Word/Excel docs)
@@ -604,7 +604,7 @@ Effective role = project_role ?? global_role
 |-----------|-------|
 | **Purpose** | Source code management |
 | **URL** | `https://gitlab.com` (configurable) |
-| **Method** | REST API with personal access token |
+| **Method** | REST API with personal access token (project `git_config` token, falling back to the global integration token) |
 | **Files** | `modules/admin/controllers/DefaultController.php` (`testGitLab()`), `modules/development/` |
 | **Status** | Configured, connectivity test available |
 
@@ -614,7 +614,7 @@ Effective role = project_role ?? global_role
 |-----------|-------|
 | **Purpose** | Source code management |
 | **URL** | API endpoint configurable |
-| **Method** | REST API with personal access token |
+| **Method** | REST API with personal access token (project `git_config` token, falling back to the global integration token) |
 | **Files** | `modules/admin/controllers/DefaultController.php` (`testGitHub()`) |
 | **Status** | Configured, connectivity test available |
 

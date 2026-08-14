@@ -172,9 +172,14 @@ $roleColors = ['pm'=>'danger','tl'=>'warning','developer'=>'primary','tester'=>'
               <i class="fab fa-<?= $gitConfig['provider'] === 'github' ? 'github' : ($gitConfig['provider'] === 'gitlab' ? 'gitlab' : 'git-alt') ?>" style="font-size:20px;color:var(--pf-primary)"></i>
             </div>
             <div class="flex-grow-1">
-              <div style="font-size:13px;font-weight:600"><?= ucfirst($gitConfig['provider'] ?? 'Git') ?></div>
+              <div style="font-size:13px;font-weight:600">
+                <?= ucfirst($gitConfig['provider'] ?? 'Git') ?>
+                <?php if (empty($gitConfig['is_active'])): ?>
+                <span class="badge bg-secondary" style="font-size:10px">Inactive</span>
+                <?php endif; ?>
+              </div>
               <div style="font-size:11px;color:var(--text-muted)"><?= Html::encode($gitConfig['server_url']) ?></div>
-              <div style="font-size:11px;color:var(--text-muted)"><?= Html::encode($gitConfig['group_namespace']) ?>/<?= Html::encode($gitConfig['repository_name']) ?> &middot; <?= Html::encode($gitConfig['default_branch']) ?></div>
+              <div style="font-size:11px;color:var(--text-muted)"><?= Html::encode(trim(($gitConfig['group_namespace'] ?? '') . '/' . ($gitConfig['repository_name'] ?? ''), '/')) ?> &middot; <?= Html::encode($gitConfig['default_branch']) ?> &middot; prefix <code><?= Html::encode($gitConfig['branch_prefix'] ?? 'feature/') ?></code></div>
             </div>
           </div>
           <?php else: ?>
