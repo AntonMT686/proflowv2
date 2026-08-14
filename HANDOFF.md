@@ -1,18 +1,43 @@
 # HANDOFF.md — OpenCode Session Continuity
 
 > Read this file at the start of every new development session.
-> Last updated: 2026-08-13 (Development redesign)
+> Last updated: 2026-08-14 (Development module verification pass)
 
 ---
 
 ## Current Development State
 
 ```text
-Current Focus:    Development Module — Git Workflow + Browser Editor (Monaco)
+Current Focus:    Development Module — verification of the Git workspace implementation
 Current Module:   development
-Current Feature:  Git-based workflow (branch/commit/push/PR), node git workspace service, browser workspace UI
-Current Status:   Complete — migration applied, git service e2e-validated via local file:// remote; browser UI check pending
+Current Feature:  Git workspace service + Monaco workspace + guided workflow
+Current Status:   Verified — node server restarted, live e2e re-validated 2026-08-14; browser UI click-through pending
 ```
+
+---
+
+## What Was Completed This Session (2026-08-14, verification pass)
+
+- **Node companion server restarted** (was down; the 2026-08-13 git routes are now live: `/git/health` reports git 2.52.0 + workspace root).
+- **`sql/development_enhancement_migration.sql` rewritten to match the applied DB state** and re-run idempotently — OK (dev_commits, dev_pull_requests, 12 dev_workflow seeds, branch_prefix, status ENUM all present).
+- **Live e2e re-validation** of the git service against a local `file://` bare repo: verify → clone → branch (`feature/DEV-001-smoke`) → file write → status (untracked detected) → commit (dev_commits insert) → push (branch log synced, dedupe OK) → log. All passed; smoke data cleaned up.
+- Lint: all development module PHP + node JS files pass.
+- Note: `git diff` returns empty for untracked files (standard git) — workspace UI should rely on the status file list for new files.
+
+---
+
+## What Was Completed This Session (2026-08-14)
+
+### Admin Module — Git Configuration Page (was a stub)
+
+- `modules/admin/views/default/git-config.php` **rewritten** — full repository settings form (provider, server URL, token keep-if-blank, group/namespace, repo, default branch, branch prefix, webhook URL, active toggle) + Test Connection (AJAX) + Remove Configuration; provider icons/placeholders; usage info panel.
+- `modules/admin/controllers/DefaultController.php` — `actionGitConfig` hardened (404, provider whitelist, required fields, blank token keeps stored value, saves `branch_prefix`/`webhook_url`/`is_active`); new `actionGitConfigTest` (reuses development `GitService`: health + `verifyRemote` on posted values) and `actionGitConfigRemove` (POST-only).
+- `models/ExtraModels.php` — `GitConfig::getProviderOptions()` / `getProviderLabel()`.
+- `modules/development/components/GitService.php` — `isAvailable()` reports "Git routes not registered — restart node-app/server.js" on Express 404; **new `resolveToken()`** — empty project token falls back to the active GitLab/GitHub token from Admin → Integrations (used by repo payload + PR create/merge).
+- `modules/admin/views/default/project-config.php` — Git summary card shows branch prefix + Inactive badge.
+- **Fixed:** GitHub integration test (`testGitHub`) failed with HTTP 403 — GitHub API rejects requests without a User-Agent; now sends `ProFlow-Admin/2.0` and surfaces the provider's real error message.
+
+**Note:** the running node server (port 3010) predates the git routes — restart `node-app/server.js` for Test Connection to succeed end-to-end.
 
 ---
 
@@ -64,7 +89,7 @@ models/ExtraModels.php                          # UPDATED — DevCommit, DevPull
 
 ### What Remains (development)
 
-- [ ] **Browser validation** — click through workspace.php (Monaco load, sync, branch, edit, commit, push) and the rebuilt task view.
+- [ ] **Browser validation** — click through workspace.php (Monaco load, sync, branch, edit, commit, push) and the rebuilt task view. (Service-level e2e passed 2026-08-14; UI not yet clicked through.)
 - [ ] Configure a real `git_config` (Admin → Git Config) to test provider-API PR creation against GitLab/GitHub.
 - [ ] Pending enhancements tracked in TODO.md (Monaco vendoring, conflict UI, build/CI hook, Bitbucket/Azure PR API).
 

@@ -190,6 +190,25 @@ class GitConfig extends \yii\db\ActiveRecord
     {
         return $this->hasOne(Project::class, ['id' => 'project_id']);
     }
+
+    /**
+     * Supported git providers (matches git_config.provider ENUM).
+     */
+    public static function getProviderOptions()
+    {
+        return [
+            'gitlab'    => 'GitLab',
+            'github'    => 'GitHub',
+            'bitbucket' => 'Bitbucket',
+            'azure'     => 'Azure DevOps',
+        ];
+    }
+
+    public function getProviderLabel()
+    {
+        $options = self::getProviderOptions();
+        return $options[$this->provider] ?? ucfirst($this->provider);
+    }
 }
 
 

@@ -252,24 +252,52 @@ class DefaultController extends Controller
     {
         $user = Yii::$app->user->identity;
         $project = Project::findOne($projectId);
+        if (!$project) {
+            throw new \yii\web\NotFoundHttpException('Project not found.');
+        }
 
         $model = Yii::$app->db->createCommand('SELECT * FROM git_config WHERE project_id = :pid', [':pid' => $projectId])->queryOne();
 
         if (Yii::$app->request->isPost) {
             $data = Yii::$app->request->post();
+
+            $provider = $data['provider'] ?? 'gitlab';
+            $serverUrl = trim($data['server_url'] ?? '');
+            $repositoryName = trim($data['repository_name'] ?? '');
+
+            if (!array_key_exists($provider, \app\models\GitConfig::getProviderOptions())) {
+                Yii::$app->session->setFlash('error', 'Invalid git provider selected.');
+                return $this->redirect(['default/git-config', 'projectId' => $projectId]);
+            }
+            if ($serverUrl === '' || $repositoryName === '') {
+                Yii::$app->session->setFlash('error', 'Server URL and Repository Name are required.');
+                return $this->redirect(['default/git-config', 'projectId' => $projectId]);
+            }
+
+            // Keep the stored token when the password field is left blank
+            $accessToken = trim($data['access_token'] ?? '');
+            if ($accessToken === '' && $model) {
+                $accessToken = $model['access_token'];
+            }
+
+            $columns = [
+                'provider'         => $provider,
+                'server_url'       => $serverUrl,
+                'access_token'     => $accessToken !== '' ? $accessToken : null,
+                'group_namespace'  => trim($data['group_namespace'] ?? ''),
+                'repository_name'  => $repositoryName,
+                'default_branch'   => trim($data['default_branch'] ?? '') ?: 'main',
+                'branch_prefix'    => trim($data['branch_prefix'] ?? '') ?: 'feature/',
+                'webhook_url'      => trim($data['webhook_url'] ?? '') ?: null,
+                'is_active'        => !empty($data['is_active']) ? 1 : 0,
+            ];
+
             try {
                 if ($model) {
-                    Yii::$app->db->createCommand()->update('git_config', [
-                        'provider' => $data['provider'], 'server_url' => $data['server_url'],
-                        'access_token' => $data['access_token'], 'group_namespace' => $data['group_namespace'],
-                        'repository_name' => $data['repository_name'], 'default_branch' => $data['default_branch'],
-                    ], ['id' => $model['id']])->execute();
+                    Yii::$app->db->createCommand()->update('git_config', $columns, ['id' => $model['id']])->execute();
                 } else {
-                    Yii::$app->db->createCommand()->insert('git_config', [
-                        'project_id' => $projectId, 'provider' => $data['provider'],
-                        'server_url' => $data['server_url'], 'access_token' => $data['access_token'],
-                        'group_namespace' => $data['group_namespace'], 'repository_name' => $data['repository_name'],
-                        'default_branch' => $data['default_branch'] ?? 'main',
+                    Yii::$app->db->createCommand()->insert('git_config', $columns + [
+                        'project_id' => $projectId,
                         'created_by' => $user->id,
                     ])->execute();
                 }
@@ -282,7 +310,93 @@ class DefaultController extends Controller
             }
         }
 
-        return $this->render('git-config', compact('project','model'));
+        // Whether a global provider token exists (Admin → Integrations) for fallback display
+        $globalTokenAvailable = false;
+        if ($model && empty($model['access_token']) && in_array($model['provider'], ['gitlab', 'github'], true)) {
+            $service = new \app\modules\development\components\GitService($projectId);
+            $globalTokenAvailable = !empty($service->resolveToken());
+        }
+
+        return $this->render('git-config', compact('project','model','globalTokenAvailable'));
+    }
+
+    /**
+     * AJAX: test connectivity for the posted (unsaved) git configuration.
+     * Reuses the development module's GitService: node git service health
+     * check first, then remote repository verification (ls-remote).
+     */
+    public function actionGitConfigTest($projectId)
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+
+        $project = Project::findOne($projectId);
+        if (!$project) {
+            return ['success' => false, 'message' => 'Project not found.'];
+        }
+
+        $data = Yii::$app->request->post();
+        $stored = Yii::$app->db->createCommand('SELECT * FROM git_config WHERE project_id = :pid', [':pid' => $projectId])->queryOne();
+
+        // Use the stored token when the form field was left blank
+        $accessToken = trim($data['access_token'] ?? '');
+        if ($accessToken === '' && $stored) {
+            $accessToken = $stored['access_token'];
+        }
+
+        $config = new \app\models\GitConfig();
+        $config->project_id       = (int)$projectId;
+        $config->provider         = $data['provider'] ?? 'gitlab';
+        $config->server_url       = trim($data['server_url'] ?? '');
+        $config->access_token     = $accessToken;
+        $config->group_namespace  = trim($data['group_namespace'] ?? '');
+        $config->repository_name  = trim($data['repository_name'] ?? '');
+        $config->default_branch   = trim($data['default_branch'] ?? '') ?: 'main';
+        $config->branch_prefix    = trim($data['branch_prefix'] ?? '') ?: 'feature/';
+
+        $service = new \app\modules\development\components\GitService($projectId);
+        $service->config = $config;
+
+        if (empty($config->server_url) || empty($config->repository_name)) {
+            return ['success' => false, 'message' => 'Server URL and Repository Name are required before testing.'];
+        }
+
+        list($available, $message) = $service->isAvailable();
+        if (!$available) {
+            return ['success' => false, 'message' => $message];
+        }
+
+        $result = $service->verifyRemote();
+        if (!empty($result['success'])) {
+            return ['success' => true, 'message' => 'Connection successful: remote repository is reachable.'];
+        }
+        return ['success' => false, 'message' => 'Remote verification failed: ' . ($result['error'] ?? 'unknown error')];
+    }
+
+    /**
+     * Remove the git configuration for a project (POST only).
+     */
+    public function actionGitConfigRemove($projectId)
+    {
+        $project = Project::findOne($projectId);
+        if (!$project) {
+            throw new \yii\web\NotFoundHttpException('Project not found.');
+        }
+        if (!Yii::$app->request->isPost) {
+            return $this->redirect(['default/git-config', 'projectId' => $projectId]);
+        }
+
+        $model = Yii::$app->db->createCommand('SELECT id FROM git_config WHERE project_id = :pid', [':pid' => $projectId])->queryOne();
+        if ($model) {
+            try {
+                Yii::$app->db->createCommand()->delete('git_config', ['id' => $model['id']])->execute();
+                AuditHelper::log('admin', 'remove_git_config', 'git_config', $model['id'], 'Removed git config for ' . $project->name);
+                Yii::$app->session->setFlash('success', 'Git configuration removed.');
+            } catch (\Exception $e) {
+                Yii::$app->session->setFlash('error', 'Operation failed: ' . $e->getMessage());
+                return $this->redirect(['default/git-config', 'projectId' => $projectId]);
+            }
+        }
+        return $this->redirect(['default/project-config', 'id' => $projectId]);
     }
 
     // ---- TOOL INTEGRATIONS ----
@@ -496,6 +610,8 @@ class DefaultController extends Controller
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 10,
             CURLOPT_SSL_VERIFYPEER => false,
+            // GitHub rejects requests without a User-Agent with HTTP 403
+            CURLOPT_USERAGENT => 'ProFlow-Admin/2.0',
             CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Accept: application/vnd.github.v3+json'],
         ]);
         $res = curl_exec($ch);
@@ -504,7 +620,9 @@ class DefaultController extends Controller
         if ($httpCode === 200) {
             return ['success' => true, 'message' => 'GitHub connection successful.'];
         }
-        return ['success' => false, 'message' => 'GitHub connection failed (HTTP ' . $httpCode . '). Check URL and token.'];
+        $detail = json_decode($res, true);
+        $reason = !empty($detail['message']) ? $detail['message'] : trim((string)$res);
+        return ['success' => false, 'message' => 'GitHub connection failed (HTTP ' . $httpCode . '). ' . ($reason !== '' ? $reason : 'Check URL and token.')];
     }
 
     private function testOnlyOffice($config)

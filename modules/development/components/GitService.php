@@ -43,7 +43,12 @@ class GitService
         list($ok, $result) = $this->rawRequest('GET', '/git/health');
         if (!$ok) return [false, 'Git service unreachable: ' . $result];
         $data = json_decode($result, true);
-        if (!is_array($data) || empty($data['success'])) return [false, 'Unexpected response from git service.'];
+        if (!is_array($data) || empty($data['success'])) {
+            if (strpos((string)$result, 'Cannot GET') !== false) {
+                return [false, 'Git routes not registered on the Node.js server — restart node-app/server.js.'];
+            }
+            return [false, 'Unexpected response from git service.'];
+        }
         return [true, 'Git service ready (git ' . ($data['git_version'] ?? 'unknown') . ').'];
     }
 
@@ -130,12 +135,40 @@ class GitService
             'project_id'       => $this->projectId,
             'provider'         => $c->provider ?: 'gitlab',
             'server_url'       => $c->server_url,
-            'access_token'     => $c->access_token,
+            'access_token'     => $this->resolveToken(),
             'group_namespace'  => $c->group_namespace,
             'repository_name'  => $c->repository_name,
             'default_branch'   => $c->default_branch ?: 'main',
             'branch_prefix'    => isset($c->branch_prefix) ? ($c->branch_prefix ?: 'feature/') : 'feature/',
         ];
+    }
+
+    /**
+     * Access token resolution: the project's git_config token wins; when it is
+     * empty, fall back to the global provider integration (Admin → Integrations)
+     * so the same GitHub/GitLab account token does not have to be repeated
+     * per project.
+     */
+    public function resolveToken()
+    {
+        if ($this->config && !empty($this->config->access_token)) {
+            return $this->config->access_token;
+        }
+        $provider = $this->config ? $this->config->provider : null;
+        if (!in_array($provider, ['gitlab', 'github'], true)) {
+            return null;
+        }
+        static $globalTokens = [];
+        if (!array_key_exists($provider, $globalTokens)) {
+            $raw = Yii::$app->db->createCommand(
+                'SELECT config FROM tool_integrations WHERE tool_type = :t AND is_active = 1 ORDER BY id DESC LIMIT 1',
+                [':t' => $provider]
+            )->queryScalar();
+            $cfg = $raw ? json_decode($raw, true) : null;
+            if (is_string($cfg)) $cfg = json_decode($cfg, true); // legacy double-encoded rows
+            $globalTokens[$provider] = (is_array($cfg) && !empty($cfg['token'])) ? $cfg['token'] : null;
+        }
+        return $globalTokens[$provider];
     }
 
     // ------------------------------------------------------------------
@@ -149,15 +182,16 @@ class GitService
     public function createPullRequestApi($sourceBranch, $targetBranch, $title, $description = '')
     {
         $c = $this->config;
-        if (!$c || !$c->access_token) {
-            return [false, 'No access token configured — create the pull request on the provider and paste its URL instead.', []];
+        $token = $this->resolveToken();
+        if (!$c || !$token) {
+            return [false, 'No access token configured (project Git Config or Admin → Integrations) — create the pull request on the provider and paste its URL instead.', []];
         }
         if ($c->provider === 'gitlab') {
             $base = rtrim($c->server_url, '/');
             $project = urlencode(trim($c->group_namespace . '/' . $c->repository_name, '/'));
             list($ok, $body, $code) = $this->apiRequest('POST',
                 $base . '/api/v4/projects/' . $project . '/merge_requests',
-                ['PRIVATE-TOKEN: ' . $c->access_token],
+                ['PRIVATE-TOKEN: ' . $token],
                 ['source_branch' => $sourceBranch, 'target_branch' => $targetBranch, 'title' => $title, 'description' => $description]);
             if (!$ok) return [false, 'GitLab API request failed: ' . $body, []];
             $data = json_decode($body, true);
@@ -172,7 +206,7 @@ class GitService
             $repo = trim($c->group_namespace . '/' . $c->repository_name, '/');
             list($ok, $body, $code) = $this->apiRequest('POST',
                 $api . '/repos/' . $repo . '/pulls',
-                ['Authorization: token ' . $c->access_token, 'Accept: application/vnd.github+json'],
+                ['Authorization: token ' . $token, 'Accept: application/vnd.github+json'],
                 ['head' => $sourceBranch, 'base' => $targetBranch, 'title' => $title, 'body' => $description]);
             if (!$ok) return [false, 'GitHub API request failed: ' . $body, []];
             $data = json_decode($body, true);
@@ -191,15 +225,16 @@ class GitService
     public function mergePullRequestApi($prNumber)
     {
         $c = $this->config;
-        if (!$c || !$c->access_token) {
-            return [false, 'No access token configured — merge on the provider, then use "Mark Merged".'];
+        $token = $this->resolveToken();
+        if (!$c || !$token) {
+            return [false, 'No access token configured (project Git Config or Admin → Integrations) — merge on the provider, then use "Mark Merged".'];
         }
         if ($c->provider === 'gitlab') {
             $base = rtrim($c->server_url, '/');
             $project = urlencode(trim($c->group_namespace . '/' . $c->repository_name, '/'));
             list($ok, $body, $code) = $this->apiRequest('PUT',
                 $base . '/api/v4/projects/' . $project . '/merge_requests/' . urlencode($prNumber) . '/merge',
-                ['PRIVATE-TOKEN: ' . $c->access_token], []);
+                ['PRIVATE-TOKEN: ' . $token], []);
             if (!$ok) return [false, 'GitLab API request failed: ' . $body];
             $data = json_decode($body, true);
             if ($code >= 400) return [false, 'GitLab rejected the merge: ' . ($data['message'] ?? ('HTTP ' . $code))];
@@ -211,7 +246,7 @@ class GitService
             $repo = trim($c->group_namespace . '/' . $c->repository_name, '/');
             list($ok, $body, $code) = $this->apiRequest('PUT',
                 $api . '/repos/' . $repo . '/pulls/' . urlencode($prNumber) . '/merge',
-                ['Authorization: token ' . $c->access_token, 'Accept: application/vnd.github+json'], []);
+                ['Authorization: token ' . $token, 'Accept: application/vnd.github+json'], []);
             if (!$ok) return [false, 'GitHub API request failed: ' . $body];
             $data = json_decode($body, true);
             if ($code >= 400) return [false, 'GitHub rejected the merge: ' . ($data['message'] ?? ('HTTP ' . $code))];

@@ -1,7 +1,7 @@
 # TODO.md — Development Progress Tracker
 
 > Updated whenever work is completed or new tasks are identified.
-> Last updated: 2026-08-13
+> Last updated: 2026-08-14
 
 ---
 
@@ -141,6 +141,19 @@
 - [x] Reports — code-review stats (pending/changes/approved/avg duration), git activity per task, requirement→design→task→branch→commit→PR→testing traceability
 - [x] Security — POST-only delete, project scoping on all new actions, developer can only mutate own tasks' workspaces, tokens never rendered
 - [x] E2E validation — migration applied to dev DB; git service smoke-tested against local file:// remote (clone/branch/write/diff/commit/push/log + dedupe verified, 2026-08-13)
+
+---
+
+## Completed (continued)
+
+### Admin Module — Per-Project Git Configuration — 2026-08-14
+
+- [x] Git Config page implemented (was a stub view) — full form: provider, server URL, access token (keep-if-blank), group/namespace, repository, default branch, branch prefix, webhook URL, active toggle
+- [x] Save action hardened — 404 check, provider whitelist, required-field validation, all columns persisted (`branch_prefix`/`webhook_url`/`is_active` were silently dropped)
+- [x] Test Connection (AJAX) — reuses development `GitService` health check + remote verification on unsaved form values
+- [x] Remove Configuration (POST-only, audit-logged)
+- [x] `GitConfig::getProviderOptions()` helper; project-config summary card shows branch prefix + inactive badge
+- [x] E2E validation via authenticated curl — render/save/validate/test/remove + admin pages regression
 
 ---
 
