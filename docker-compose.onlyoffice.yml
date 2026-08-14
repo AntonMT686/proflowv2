@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  onlyoffice-document-server:
+    image: onlyoffice/documentserver:latest
+    container_name: onlyoffice-document-server
+    environment:
+      - JWT_ENABLED=false
+      - DOCKERCKER_TLS_CERTDIR=
+      - ALLOW_IP_PRIVATE_ADDRESS=true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9091:80"
+      - "8443:443"
+    volumes:
+      - onlyoffice_data:/var/www/onlyoffice/Data
+      - onlyoffice_log:/var/log/onlyoffice
+    restart: unless-stopped
+    networks:
+      - proflow-network
+
+volumes:
+  onlyoffice_data:
+  onlyoffice_log:
+
+networks:
+  proflow-network:
+    driver: bridge

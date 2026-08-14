@@ -1,0 +1,30 @@
+{
+  "name": "Requirement Tag",
+  "guid": "asc.{B7C9E1F2-PROF-5678-ABCD-123456789000}",
+  "version": "1.0.0",
+  "baseUrl": "",
+  "variations": [
+    {
+      "description": "Tag or Untag requirement from document",
+      "url": "index.html?v=10",
+      "icons": ["resources/tag-icon.png", "resources/tag-icon.png"],
+      "isViewer": false,
+      "EditorsSupport": ["word"],
+      "isVisual": true,
+      "isModal": true,
+      "size": [600, 500],
+      "initDataType": "text",
+      "store": {
+        "defaultHeight": 500,
+        "defaultWidth": 600
+      },
+      "buttons": [
+        {
+          "text": "Close",
+          "isDefault": true,
+          "primary": true
+        }
+      ]
+    }
+  ]
+}

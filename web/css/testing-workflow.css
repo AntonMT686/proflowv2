@@ -1,0 +1,346 @@
+/* ============================================================
+   ProFlow Testing Module — Guided Workflow Styles
+   Complements web/css/proflow.css (pf-* design language).
+   Scoped under .testing-page where sensible to avoid leaking
+   into other modules.
+   ============================================================ */
+
+/* ---------- Page wrapper ---------- */
+.testing-page {
+    padding-bottom: 24px;
+}
+
+.testing-page .page-header h4 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* ---------- Workflow breadcrumbs ---------- */
+.testing-page .wf-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+.testing-page .wf-breadcrumb a {
+    color: var(--pf-primary);
+    text-decoration: none;
+}
+.testing-page .wf-breadcrumb a:hover { text-decoration: underline; }
+.testing-page .wf-breadcrumb .wf-crumb-sep {
+    color: var(--text-muted);
+    font-size: 10px;
+}
+.testing-page .wf-breadcrumb .wf-crumb-current {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+/* ---------- Buttons (extend .btn-pf) ---------- */
+.testing-page .btn-pf-outline,
+.btn-pf-outline {
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--card-border);
+}
+.btn-pf-outline:hover { background: var(--bg-main); color: var(--text-primary); }
+
+.btn-pf-info { background: var(--pf-info); color: #063642; border-color: var(--pf-info); }
+.btn-pf-info:hover { background: #0bb5d8; color: #063642; }
+
+.btn-pf-warning { background: var(--pf-warning); color: #fff; border-color: var(--pf-warning); }
+.btn-pf-warning:hover { background: #c98f00; color: #fff; }
+
+.btn-pf-dark { background: #343a40; color: #fff; border-color: #343a40; }
+.btn-pf-dark:hover { background: #23272b; color: #fff; }
+
+/* ---------- Responsive table wrapper ---------- */
+.pf-table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ---------- Workflow stepper ---------- */
+.testing-page .wf-stepper {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px 0;
+}
+.testing-page .wf-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    flex: 1 0 auto;
+    min-width: 90px;
+    position: relative;
+}
+.testing-page .wf-step-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--card-bg);
+    border: 2px solid var(--card-border);
+    color: var(--text-muted);
+    position: relative;
+    z-index: 1;
+    transition: all var(--transition);
+}
+.testing-page .wf-step-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 6px;
+    white-space: nowrap;
+}
+.testing-page .wf-step.done .wf-step-dot {
+    background: var(--pf-success);
+    border-color: var(--pf-success);
+    color: #fff;
+}
+.testing-page .wf-step.done .wf-step-label { color: var(--pf-success); }
+.testing-page .wf-step.current .wf-step-dot {
+    background: var(--pf-primary);
+    border-color: var(--pf-primary);
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(59,79,232,0.15);
+}
+.testing-page .wf-step.current .wf-step-label { color: var(--pf-primary); }
+.testing-page .wf-step.attention .wf-step-dot {
+    background: var(--pf-warning);
+    border-color: var(--pf-warning);
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(232,168,0,0.18);
+}
+.testing-page .wf-step.attention .wf-step-label { color: var(--pf-warning); }
+/* connecting line */
+.testing-page .wf-step::before {
+    content: '';
+    position: absolute;
+    top: 16px;
+    left: calc(-50% + 18px);
+    right: calc(50% + 18px);
+    height: 2px;
+    background: var(--card-border);
+}
+.testing-page .wf-step:first-child::before { display: none; }
+.testing-page .wf-step.done::before,
+.testing-page .wf-step.current::before { background: var(--pf-success); }
+
+/* ---------- Status pill ---------- */
+.testing-page .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--bg-main);
+    color: var(--text-muted);
+    border: 1px solid var(--card-border);
+    white-space: nowrap;
+}
+.testing-page .status-pill i { font-size: 9px; }
+.testing-page .status-pill.success { background: rgba(24,165,88,0.12); color: var(--pf-success); border-color: rgba(24,165,88,0.25); }
+.testing-page .status-pill.danger  { background: rgba(220,53,69,0.10); color: var(--pf-danger); border-color: rgba(220,53,69,0.25); }
+.testing-page .status-pill.warning { background: rgba(232,168,0,0.12); color: var(--pf-warning); border-color: rgba(232,168,0,0.3); }
+.testing-page .status-pill.info    { background: rgba(13,202,240,0.12); color: #0a8ba3; border-color: rgba(13,202,240,0.3); }
+.testing-page .status-pill.primary { background: rgba(59,79,232,0.10); color: var(--pf-primary); border-color: rgba(59,79,232,0.25); }
+
+/* ---------- Next action card ---------- */
+.testing-page .next-action-card {
+    background: linear-gradient(135deg, rgba(59,79,232,0.07) 0%, var(--card-bg) 60%);
+    border: 1px solid var(--card-border);
+    border-left: 4px solid var(--pf-primary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+.testing-page .next-action-card .next-action-state {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pf-primary);
+    margin-bottom: 4px;
+}
+.testing-page .next-action-card .next-action-text {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.testing-page .next-action-card .next-action-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+/* ---------- Execution timeline (extends base .timeline) ---------- */
+.testing-page .timeline-item.result-pass::before { background: var(--pf-success); border-color: var(--pf-success); }
+.testing-page .timeline-item.result-fail::before { background: var(--pf-danger); border-color: var(--pf-danger); }
+.testing-page .timeline-item.result-blocked::before { background: var(--pf-warning); border-color: var(--pf-warning); }
+.testing-page .timeline-item.result-skipped::before { background: var(--pf-secondary); border-color: var(--pf-secondary); }
+.testing-page .timeline-item.result-in_progress::before { background: var(--pf-info); border-color: var(--pf-info); }
+
+.testing-page .timeline-evidence {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.testing-page .evidence-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-main);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+}
+.testing-page .evidence-item i.evidence-icon {
+    color: var(--pf-primary);
+    font-size: 14px;
+}
+.testing-page .evidence-item .evidence-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+}
+.testing-page .evidence-item .evidence-size { color: var(--text-muted); }
+
+/* ---------- Empty state (scoped enhancements over base) ---------- */
+.testing-page .empty-state h5 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+.testing-page .empty-state .btn-pf { margin-top: 16px; }
+
+/* ---------- Workflow stage strip (landing) ---------- */
+.testing-page .wf-strip {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    margin-bottom: 24px;
+}
+.testing-page .wf-strip-item {
+    flex: 1 1 0;
+    min-width: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 14px 8px;
+    text-decoration: none;
+    color: var(--text-muted);
+    border-right: 1px solid var(--card-border);
+    position: relative;
+    transition: background var(--transition);
+}
+.testing-page .wf-strip-item:last-child { border-right: none; }
+.testing-page .wf-strip-item:hover { background: var(--bg-main); color: var(--text-primary); }
+.testing-page .wf-strip-item i { font-size: 16px; margin-bottom: 4px; }
+.testing-page .wf-strip-item .wf-strip-count {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
+}
+.testing-page .wf-strip-item .wf-strip-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.testing-page .wf-strip-item.current {
+    background: rgba(59,79,232,0.06);
+    color: var(--pf-primary);
+    box-shadow: inset 0 -3px 0 var(--pf-primary);
+}
+.testing-page .wf-strip-item.current .wf-strip-count { color: var(--pf-primary); }
+.testing-page .wf-strip-item.done .wf-strip-label,
+.testing-page .wf-strip-item.done i { color: var(--pf-success); }
+
+/* ---------- Exit evaluation checklist ---------- */
+.testing-page .exit-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--card-border);
+}
+.testing-page .exit-check:last-child { border-bottom: none; }
+.testing-page .exit-check i { width: 18px; text-align: center; }
+.testing-page .exit-check.pass i { color: var(--pf-success); }
+.testing-page .exit-check.fail i { color: var(--pf-danger); }
+
+/* ---------- Run context banner ---------- */
+.testing-page .run-context-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: rgba(59,79,232,0.05);
+    border: 1px solid rgba(59,79,232,0.2);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+}
+
+/* ---------- Review comments callout ---------- */
+.testing-page .review-callout {
+    background: rgba(232,168,0,0.08);
+    border: 1px solid rgba(232,168,0,0.3);
+    border-left: 4px solid var(--pf-warning);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+    .testing-page .wf-strip { flex-direction: column; }
+    .testing-page .wf-strip-item {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 10px;
+        border-right: none;
+        border-bottom: 1px solid var(--card-border);
+        padding: 10px 14px;
+    }
+    .testing-page .wf-strip-item:last-child { border-bottom: none; }
+    .testing-page .next-action-card { flex-direction: column; align-items: flex-start; }
+}

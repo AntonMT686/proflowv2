@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requirement Tagging</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="http://172.22.21.172:9091/sdkjs-plugins/tagging/sdkjs-plugins/v1/plugins.js?v=2"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 0; background: #f5f5f5; }
+    .tab-bar { display:flex;border-bottom:2px solid #dee2e6;background:#fff }
+    .tab-btn { flex:1;padding:10px 6px;border:none;background:none;font-size:12px;font-weight:600;color:#6c757d;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s }
+    .tab-btn:hover { color:#0d6efd;background:#f0f4ff }
+    .tab-btn.active { color:#0d6efd;border-bottom-color:#0d6efd }
+    .tab-btn .icon { font-size:14px }
+    .tab-content { padding:14px }
+    .tab-pane { display:none }
+    .tab-pane.active { display:block }
+    .info-text { font-size:12px;color:#6c757d;margin-bottom:6px }
+    .content-preview { background:#fff;border:1px solid #dee2e6;border-radius:4px;padding:8px 10px;max-height:120px;overflow-y:auto;font-size:12px;margin-bottom:10px;word-break:break-word }
+    .content-preview strong { background:#fff3cd;padding:0 2px }
+    textarea.form-control { font-size:12px;resize:vertical;min-height:50px }
+    .form-label { font-size:12px;font-weight:600;margin-bottom:3px }
+    select.form-control, input.form-control { font-size:12px;padding:4px 8px;height:auto }
+    .btn-sm-custom { font-size:12px;padding:4px 14px }
+    .btn-group-actions { display:flex;gap:8px;margin-top:10px }
+    .child-options { display:none;margin-top:8px;padding:8px;background:#f8f9fa;border-radius:4px }
+    .checkbox-label { font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:0 }
+    .checkbox-label input { margin:0 }
+    .hidden { display:none }
+    .success-msg { background:#d4edda;border:1px solid #c3e6cb;color:#155724;padding:8px;border-radius:4px;font-size:12px;text-align:center;display:none }
+    .error-msg { background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;padding:8px;border-radius:4px;font-size:12px;text-align:center;display:none }
+    .badge-tag { background:#fff3cd;color:#856404;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:700 }
+  </style>
+</head>
+<body>
+  <input type="hidden" id="docId" value="">
+  <input type="hidden" id="projectId" value="">
+  <input type="hidden" id="untagReqId" value="">
+  <input type="hidden" id="nodeServerUrl" value="http://172.22.21.172:3010">
+  <input type="hidden" id="selectedContent" value="">
+  <input type="hidden" id="selectedContentHtml" value="">
+
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="tag" onclick="switchTab('tag')">
+      <span class="icon">🏷</span><br>Tag
+    </button>
+    <button class="tab-btn" data-tab="untag" onclick="switchTab('untag')">
+      <span class="icon">✂</span><br>Untag
+    </button>
+    <button class="tab-btn" data-tab="delete" onclick="switchTab('delete')">
+      <span class="icon">🗑</span><br>Delete
+    </button>
+    <button class="tab-btn" data-tab="edit" onclick="switchTab('edit')">
+      <span class="icon">✏</span><br>Edit
+    </button>
+  </div>
+
+  <div id="successMsg" class="success-msg"></div>
+  <div id="errorMsg" class="error-msg"></div>
+  <div id="debugInfo" style="font-size:10px;color:#999;padding:2px 14px"></div>
+
+  <div class="tab-content" id="tab-tag">
+    <div class="tab-pane active">
+      <div id="tagNoSelectionMsg" class="alert alert-warning hidden" style="font-size:12px;padding:6px 10px">
+        No text selected. Please select text in the document first.
+      </div>
+      <div class="info-text">Selected content:</div>
+      <div class="content-preview" id="tagContentPreview"></div>
+      <div class="mb-2">
+        <label class="form-label">Tag Prefix</label>
+        <select class="form-control" id="tagPrefix"><option value="">Loading...</option></select>
+      </div>
+      <div class="mb-2">
+        <label class="checkbox-label">
+          <input type="checkbox" id="isChildReq" onchange="toggleChildOptions()">
+          Child Requirement
+        </label>
+      </div>
+      <div class="child-options" id="childOptions">
+        <label class="form-label">Parent Requirement</label>
+        <select class="form-control" id="parentRequirement"><option value="">Loading...</option></select>
+      </div>
+      <div class="mb-2">
+        <label class="form-label">Requirement Type</label>
+        <select class="form-control" id="tagType">
+          <option value="functional">Functional</option>
+          <option value="non_functional">Non-Functional</option>
+          <option value="business">Business</option>
+          <option value="technical">Technical</option>
+          <option value="user_story">User Story</option>
+        </select>
+      </div>
+      <div class="btn-group-actions">
+        <button type="button" class="btn btn-secondary btn-sm-custom" onclick="window.closePlugin()">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm-custom" id="refreshTextBtn" onclick="window.refreshSelectedText()" style="background:#6c757d;border-color:#6c757d">⟳ Refresh</button>
+        <button type="button" class="btn btn-primary btn-sm-custom" id="tagRequirementBtn" onclick="window.tagRequirement()"><strong>Tag Requirement</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-untag" style="display:none">
+    <div class="tab-pane active">
+      <div class="info-text">Tagged content to untag:</div>
+      <div class="content-preview" id="untagContentPreview"></div>
+      <div style="font-size:11px;color:#6c757d;margin-bottom:8px">
+        Tag ID: <span class="badge-tag" id="untagReqIdDisplay"></span>
+      </div>
+      <div style="font-size:11px;color:#856404;background:#fff3cd;padding:6px 8px;border-radius:4px;margin-bottom:10px">
+        Untag will remove the tag and <strong>renumber</strong> all remaining requirements to fill gaps. This should be used when a requirement was created by mistake.
+      </div>
+      <div class="btn-group-actions">
+        <button type="button" class="btn btn-secondary btn-sm-custom" onclick="window.closePlugin()">Cancel</button>
+        <button type="button" class="btn btn-warning btn-sm-custom" onclick="window.untagRequirement()"><strong>Untag & Renumber</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-delete" style="display:none">
+    <div class="tab-pane active">
+      <div class="info-text">Tagged content to delete:</div>
+      <div class="content-preview" id="deleteContentPreview"></div>
+      <div style="font-size:11px;color:#6c757d;margin-bottom:8px">
+        Tag ID: <span class="badge-tag" id="deleteReqIdDisplay"></span>
+      </div>
+      <div style="font-size:11px;color:#721c24;background:#f8d7da;border:1px solid #f5c6cb;padding:6px 8px;border-radius:4px;margin-bottom:10px">
+        Delete will remove the tag and mark the requirement as deleted. The tag <strong>number will remain as a gap</strong> for baseline tracking purposes.
+      </div>
+      <div class="btn-group-actions">
+        <button type="button" class="btn btn-secondary btn-sm-custom" onclick="window.closePlugin()">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm-custom" onclick="window.deleteRequirement()"><strong>Delete Requirement</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-edit" style="display:none">
+    <div class="tab-pane active">
+      <div class="info-text">Current tagged content:</div>
+      <div class="content-preview" id="editContentPreview"></div>
+      <div style="font-size:11px;color:#6c757d;margin-bottom:8px">
+        Tag ID: <span class="badge-tag" id="editReqIdDisplay"></span>
+      </div>
+      <div class="mb-2">
+        <label class="form-label">Requirement Type</label>
+        <select class="form-control" id="editTagType">
+          <option value="functional">Functional</option>
+          <option value="non_functional">Non-Functional</option>
+          <option value="business">Business</option>
+          <option value="technical">Technical</option>
+          <option value="user_story">User Story</option>
+        </select>
+      </div>
+      <div class="mb-2">
+        <label class="form-label">Edit description</label>
+        <textarea class="form-control" id="editContent" rows="2" placeholder="Modify requirement description..."></textarea>
+      </div>
+      <div class="btn-group-actions">
+        <button type="button" class="btn btn-secondary btn-sm-custom" onclick="window.closePlugin()">Cancel</button>
+        <button type="button" class="btn btn-warning btn-sm-custom" onclick="window.editRequirement()"><strong>Update Tag</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    window.closePlugin = function() {
+      if (typeof Asc !== 'undefined' && Asc.plugin) Asc.plugin.executeCommand('close', '');
+    };
+    window.refreshSelectedText = function() { location.reload(); };
+
+    if (typeof Asc !== 'undefined') {
+      if (Asc.scope) {
+        if (Asc.scope.docId) document.getElementById('docId').value = Asc.scope.docId;
+        if (Asc.scope.projectId) document.getElementById('projectId').value = Asc.scope.projectId;
+      }
+      Asc.plugin.onCommand = function(command) {
+        if (command && command.data) {
+          if (command.data.docId) document.getElementById('docId').value = command.data.docId;
+          if (command.data.projectId) document.getElementById('projectId').value = command.data.projectId;
+        }
+      };
+      Asc.plugin.button = function(id) { Asc.plugin.executeCommand('close', '') };
+    }
+
+    // Read docId/projectId/nodeServerUrl from URL params (set by dynamic config.json)
+    (function() {
+      var docInput = document.getElementById('docId');
+      var projectInput = document.getElementById('projectId');
+      var nodeInput = document.getElementById('nodeServerUrl');
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('docId')) docInput.value = params.get('docId');
+      if (params.get('projectId')) projectInput.value = params.get('projectId');
+      if (params.get('nodeServerUrl')) nodeInput.value = params.get('nodeServerUrl');
+      if (docInput.value && document.getElementById('debugInfo')) {
+        document.getElementById('debugInfo').textContent += ' | url: docId=' + docInput.value;
+      }
+    })();
+
+    function switchTab(name) {
+      [].forEach.call(document.querySelectorAll('.tab-pane'), function(el) { el.classList.remove('active') });
+      [].forEach.call(document.querySelectorAll('.tab-btn'), function(el) { el.classList.remove('active') });
+      [].forEach.call(document.querySelectorAll('.tab-content'), function(el) { el.style.display = 'none' });
+      var tabPane = document.getElementById('tab-' + name);
+      if (tabPane) tabPane.style.display = 'block';
+      if (tabPane) [].forEach.call(tabPane.querySelectorAll('.tab-pane'), function(el) { el.classList.add('active') });
+      var btn = document.querySelector('.tab-btn[data-tab="' + name + '"]');
+      if (btn) btn.classList.add('active');
+      if (name === 'tag') {
+        var text = document.getElementById('selectedContent').value;
+        if (text) document.getElementById('tagContentPreview').textContent = text;
+        loadPrefixes();
+      }
+    }
+    window.switchTab = switchTab;
+
+    function showSuccess(msg) {
+      $('#successMsg').text(msg).fadeIn();
+      setTimeout(function() { $('#successMsg').fadeOut() }, 3000);
+    }
+    function showError(msg) {
+      $('#errorMsg').text(msg).fadeIn();
+      setTimeout(function() { $('#errorMsg').fadeOut() }, 5000);
+    }
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') window.closePlugin(); });
+  </script>
+  <script src="plugin.js?v=10"></script>
+</body>
+</html>

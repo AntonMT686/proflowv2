@@ -1,0 +1,10 @@
+vendor/
+node_modules/
+node-app/node_modules/
+node-app/workspaces/
+node-app/test-results/
+runtime/cache/
+runtime/logs/
+runtime/mail/
+web/assets/
+cookies.txt

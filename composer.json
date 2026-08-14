@@ -1,0 +1,62 @@
+{
+    "name": "proflow/proflow",
+    "description": "ProFlow - Role-Based SDLC Project Management System",
+    "keywords": ["yii2", "sdlc", "project-management", "php"],
+    "license": "MIT",
+    "type": "project",
+    "support": {
+        "issues": "https://github.com/proflow/proflow/issues",
+        "wiki": "https://github.com/proflow/proflow/wiki"
+    },
+    "require": {
+        "php": ">=7.4",
+        "yiisoft/yii2": "~2.0.48",
+        "yiisoft/yii2-bootstrap5": "~2.0.0",
+        "yiisoft/yii2-swiftmailer": "~2.1.0",
+        "kartik-v/yii2-grid": "@dev",
+        "kartik-v/yii2-widgets": "@dev",
+        "kartik-v/yii2-datecontrol": "@dev",
+        "kartik-v/yii2-date-range": "@dev",
+        "kartik-v/yii2-tree-manager": "@dev",
+        "kartik-v/yii2-widget-select2": "^2.2",
+        "kartik-v/yii2-widget-fileinput": "^1.1",
+        "2amigos/yii2-tinymce-widget": "~1.1",
+        "miloschuman/yii2-highcharts-widget": "*",
+        "phpoffice/phpword": "^1.0",
+        "phpoffice/phpspreadsheet": "^1.29",
+        "mpdf/mpdf": "^8.2",
+        "league/flysystem": "^1.1",
+        "voku/anti-xss": "^4.1"
+    },
+    "require-dev": {
+        "yiisoft/yii2-debug": "~2.1.0",
+        "yiisoft/yii2-gii": "~2.2.0",
+        "yiisoft/yii2-faker": "~2.0.0"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true,
+            "composer/installers": true
+        }
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "extra": {
+        "yii\\composer\\Installer::postInstall": "yii\\composer\\Installer::postInstall"
+    },
+    "autoload": {
+        "psr-4": {
+            "app\\": ""
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
