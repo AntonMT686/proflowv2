@@ -490,6 +490,31 @@ reported → under_investigation → in_progress → testing → resolved → ve
 
 ---
 
+### 5.9 Notification Framework (cross-cutting)
+
+| Attribute | Value |
+|-----------|-------|
+| **Route** | `/notification/*` |
+| **Access** | All authenticated users (scoped to own notifications) |
+| **Status** | Redesigned (2026-08-14) — centralized service + email channel |
+| **Controller** | `NotificationController` (index, read, unread, mark-all-read, unread-count) |
+
+**Features:**
+- Central `NotificationService::notify()` — event validation, recipient resolution (project_members-based resolvers), in-app insert (mandatory), dedupe (`uq_dedupe`), fail-safe email queueing
+- Event model on `notifications`: module/event/entity/actor/project/priority/action_url/dedupe_key/read_at
+- Email channel (configurable): `master_config notification.email_enabled` + `smtp` tool integration; `notification_emails` queue with delivery states (queued/sent/failed/skipped_*); node worker `node-app/notifications/` (nodemailer, optionalDependency)
+- Generic email template `mail/notification-html.php`; HTML pre-rendered at queue time
+- UI: bell dropdown (navigates to action_url, module icons, priority dots, 60s unread poll) + full page `/notification/index`
+- Wired events: tasks, requirement, design, development (PR/review/merge), testing (case review, defects), deployment (approval, terminal states via node worker)
+
+**Key Files:**
+- `components/NotificationService.php`
+- `controllers/NotificationController.php`, `views/notification/index.php`
+- `node-app/notifications/index.js`
+- `NOTIFICATION_WORKFLOW.md` (full spec-level documentation)
+
+---
+
 ## 6. Roles and Permissions
 
 ### Global Roles (from `users.role_id`)
@@ -725,7 +750,8 @@ Effective role = project_role ?? global_role
 - `git_config` — Per-project Git provider configuration
 - `git_user_mapping` — Maps users to Git usernames
 - `tool_integrations` — Third-party tool configurations
-- `notifications` — User notifications
+- `notifications` — User notifications (event model: module/event/entity/actor/priority/action_url/dedupe_key/read_at)
+- `notification_emails` — Email queue + delivery log for notifications
 - `access_requests` — Guest access request approvals
 - `activity_logs` — Immutable audit log
 - `user_manuals` — User manual files (created via Module::init())

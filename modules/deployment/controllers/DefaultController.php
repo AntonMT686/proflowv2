@@ -143,6 +143,24 @@ class DefaultController extends Controller
             try {
                 if ($model->save()) {
                     AuditHelper::log('deployment', 'create', 'deployment', $model->id, "Created deployment v{$model->version} to {$model->environment}");
+
+                    // Approval-required environments: notify the project PMs
+                    if ($model->status === Deployment::STATUS_AWAITING_APPROVAL) {
+                        \app\components\NotificationService::notify([
+                            'module'     => 'deployment',
+                            'event'      => 'awaiting_approval',
+                            'entityType' => 'deployment',
+                            'entityId'   => (string)$model->id,
+                            'projectId'  => $project->id,
+                            'actorId'    => $user->id,
+                            'recipients' => ['users' => \app\components\NotificationService::projectManagers($project->id)],
+                            'title'      => 'Deployment awaiting approval — v' . $model->version,
+                            'message'    => $user->full_name . ' requested deployment of v' . $model->version . ' to ' . $model->environment . '. Please review and approve or reject it.',
+                            'actionUrl'  => ['default/view', 'id' => $model->id],
+                            'data'       => ['new_status' => 'awaiting_approval'],
+                        ]);
+                    }
+
                     Yii::$app->session->setFlash('success', 'Deployment plan created.');
                     return $this->redirect(['view', 'id' => $model->id]);
                 }

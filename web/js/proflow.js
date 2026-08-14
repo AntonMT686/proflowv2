@@ -284,8 +284,13 @@ document.addEventListener('DOMContentLoaded', () => {
         item.addEventListener('click', async (e) => {
             e.preventDefault();
             const notifId = item.dataset.notifId;
+            const target = item.getAttribute('href');
             if (notifId) {
-                await pfFetch(`/notification/read/${notifId}`, 'POST');
+                try {
+                    const data = await pfFetch(`/notification/read/${notifId}`, 'POST');
+                    // Navigate to the record that needs attention (action URL)
+                    if (data && data.action_url) { window.location.href = data.action_url; return; }
+                } catch (err) {}
                 item.classList.remove('unread');
                 const badge = document.querySelector('.badge-dot');
                 if (badge) {
@@ -293,9 +298,31 @@ document.addEventListener('DOMContentLoaded', () => {
                     badge.textContent = count;
                     if (count <= 0) badge.remove();
                 }
+                if (target && target !== '#') window.location.href = target;
             }
         });
     });
+
+    /* Unread badge auto-refresh (lightweight poll, 60s) */
+    setInterval(async () => {
+        const badgeHost = document.querySelector('.topbar-btn .fa-bell')?.parentElement;
+        if (!badgeHost) return;
+        try {
+            const data = await pfFetch('/notification/unread-count', 'GET');
+            if (!data || data.count === undefined) return;
+            let badge = badgeHost.querySelector('.badge-dot');
+            if (data.count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'badge-dot';
+                    badgeHost.appendChild(badge);
+                }
+                badge.textContent = data.count;
+            } else if (badge) {
+                badge.remove();
+            }
+        } catch (err) {}
+    }, 60000);
 
     /* Mark All Read */
     const markAllBtn = document.getElementById('markAllRead');

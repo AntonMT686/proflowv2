@@ -837,6 +837,16 @@ try {
   console.error('Git module not loaded:', e.message);
 }
 
+// ---- Notification email worker (notification module) ----
+// Guarded: a missing/broken notifications module must never take down the bridge.
+try {
+  const notifications = require('./notifications');
+  notifications.register(app, getDb);
+  console.log('Notification email worker routes registered');
+} catch (e) {
+  console.error('Notifications module not loaded:', e.message);
+}
+
 // ---- Start Server ----
 async function start() {
   app.listen(PORT, HOST, () => {

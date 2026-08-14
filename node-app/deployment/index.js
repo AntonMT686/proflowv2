@@ -22,6 +22,54 @@ const adapters = {
 // Running child processes by job id (for cancellation)
 const running = new Map();
 
+// Notification hook (deployment terminal states reach users via the central
+// notification worker; guarded so a missing module never breaks deployments)
+let notifier = null;
+try { notifier = require('../notifications').notify; } catch (_) {}
+
+/**
+ * Notify requester + project PMs when a deployment reaches a terminal state.
+ * Runs after the status is persisted, so notifications only represent
+ * successful business events. Never throws.
+ */
+async function notifyDeployment(db, deploymentId, event) {
+  if (!notifier || !deploymentId) return;
+  try {
+    const [rows] = await db.execute(
+      'SELECT id, project_id, version, environment, requested_by FROM deployments WHERE id = ?',
+      [deploymentId]
+    );
+    if (rows.length === 0) return;
+    const d = rows[0];
+    const [pms] = await db.execute(
+      "SELECT user_id FROM project_members WHERE project_id = ? AND is_active = 1 AND role_in_project = 'pm'",
+      [d.project_id]
+    );
+    const [proj] = await db.execute('SELECT pm_id FROM projects WHERE id = ?', [d.project_id]);
+    const recipients = [d.requested_by, ...pms.map((r) => r.user_id)];
+    if (proj.length && proj[0].pm_id) recipients.push(proj[0].pm_id);
+
+    const deployed = event === 'deployed';
+    await notifier(db, {
+      module: 'deployment',
+      event,
+      entityType: 'deployment',
+      entityId: String(d.id),
+      projectId: d.project_id,
+      recipients,
+      title: deployed
+        ? `Deployment v${d.version} deployed to ${d.environment}`
+        : `Deployment v${d.version} failed to ${d.environment}`,
+      message: deployed
+        ? `Version ${d.version} was deployed to ${d.environment} successfully. Please verify the deployment.`
+        : `Deployment of v${d.version} to ${d.environment} failed. Review the deployment log, then retry or roll back.`,
+      actionUrl: `/deployment/default/view?id=${d.id}`,
+      priority: deployed ? 'normal' : 'high',
+      newStatus: event,
+    });
+  } catch (_) {}
+}
+
 function register(app, getDb) {
 
   // ---- Availability probe -------------------------------------------------
@@ -217,6 +265,7 @@ async function executeJob(db, job, adapter) {
         );
       }
       await log(db, jobId, 'Deployment completed successfully.');
+      await notifyDeployment(db, deploymentId, 'deployed');
     } else {
       const failMsg = (error || 'Deployment failed').substring(0, 2000);
       await db.execute(
@@ -230,6 +279,7 @@ async function executeJob(db, job, adapter) {
         );
       }
       await log(db, jobId, 'Deployment failed: ' + failMsg);
+      await notifyDeployment(db, deploymentId, 'failed');
     }
   } catch (e) {
     running.delete(jobId);
@@ -248,6 +298,7 @@ async function executeJob(db, job, adapter) {
         );
       }
       await log(db, jobId, 'Deployment error: ' + failMsg);
+      await notifyDeployment(db, deploymentId, 'failed');
     } catch (_) {}
   }
 }

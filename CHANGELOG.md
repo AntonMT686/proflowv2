@@ -5,6 +5,39 @@
 
 ---
 
+## [Unreleased] — Session 2026-08-14 (Notification Module)
+
+### Centralized Notification Framework (per `Proflow_Notification_Module_Implementation.md`)
+
+#### Added
+
+- **Central `NotificationService`** (`components/NotificationService.php`) — single entry point `notify()` for all modules: event validation, recipient resolution (`usersWithProjectRole()`, `projectManagers()` — reuses `project_members`, no parallel RBAC), in-app insert with **dedupe** (`uq_dedupe` unique key), email queueing with delivery tracking, fire-and-forget worker nudge. Fail-safe: notification errors never break the triggering workflow
+- **Event model on `notifications`** — new columns: `module`, `event`, `entity_type`, `entity_id`, `actor_id`, `project_id`, `priority` (low/normal/high/critical), `action_url`, `dedupe_key`, `read_at` (+ indexes); legacy `type` kept in sync
+- **`notification_emails` queue + delivery log** — statuses `queued/sent/failed/skipped_disabled/skipped_no_config`, pre-rendered HTML body, masked errors
+- **Node email worker** (`node-app/notifications/index.js`) — POST `/notifications/process` + 30s poller + `/notifications/health` + `/notifications/test-smtp`; sends queued emails via **nodemailer** (new optionalDependency, graceful when missing); guarded registration in `server.js`; exports `notify()` used by the deployment worker for terminal-state events
+- **SMTP as integration** — new `smtp` tool type (Admin → Integrations: host/port/encryption/credentials/from, password never rendered) + master switch `master_config notification.email_enabled` (default off, Admin → Master Data); SMTP test button via node worker
+- **Generic email template** — `mail/notification-html.php` (greeting, message, context table incl. status change, action button)
+- **Notification page** — `/notification/index`: paginated, All/Unread/Read filters, per-item read/unread, mark-all, Open button navigating to the record
+- **Bell dropdown upgrade** — module icons, priority dots, click marks read + navigates to `action_url`, "View all" link, 60s unread-count polling (`notification/unread-count`)
+- **New module events** — development (pr_created → TL/PM; changes_requested/approved/merged → assignee), testing (case_submitted/case_approved/case_changes_requested, defect_created → TL/PM, defect_fixed → reporter), deployment (awaiting_approval → PMs; deployed/failed from the node worker → requester + PMs)
+- **`NOTIFICATION_WORKFLOW.md`** — architecture, event model, module matrix, recipient rules, email workflow, dedupe, security, extension guide
+
+#### Changed
+
+- The four duplicated private notification helpers (`TaskController`, `SiteController`, design + requirement `DefaultController`) now delegate to `NotificationService` — same call signatures, no behavior break; requirement's direct SwiftMailer send replaced by the queue
+- `NotificationController` extended: `index`, `unread`, `unread-count`, `read` returns the action URL; all queries user-scoped (verified: cross-user access is a no-op)
+- `Notification` model: relations (actor/project/emails), priority map, module icons; new `NotificationEmail` model
+
+#### Database
+
+- `sql/notification_enhancement_migration.sql` (new, idempotent — applied + re-run verified); `sql/schema.sql` updated (notifications columns, notification_emails, smtp ENUM, master_config seed)
+
+#### Validation
+
+- PHP lint + `node --check` clean; migration applied twice (idempotent); authenticated curl e2e: login self-notification, task_assigned to assignee with action_url + dedupe (repeat assignment skipped), read/unread/mark-all/unread-count APIs, cross-user read blocked, email matrix (disabled → `skipped_disabled`; enabled+no SMTP → `skipped_no_config`; bogus SMTP → `queued` → worker `failed` with masked error while the workflow succeeded); regression 200s on task/development/testing/deployment/design/requirement/admin pages. Smoke data cleaned.
+
+---
+
 ## [Unreleased] — Session 2026-08-14 (Admin Git Config)
 
 ### Admin Module — Per-Project Git Configuration Page

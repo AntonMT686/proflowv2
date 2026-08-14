@@ -689,12 +689,41 @@ CREATE TABLE `notifications` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `user_id` INT UNSIGNED NOT NULL,
   `type` VARCHAR(50) NOT NULL,
+  `module` VARCHAR(50) DEFAULT NULL,
+  `event` VARCHAR(80) DEFAULT NULL,
+  `entity_type` VARCHAR(50) DEFAULT NULL,
+  `entity_id` VARCHAR(64) DEFAULT NULL,
+  `actor_id` INT UNSIGNED DEFAULT NULL,
+  `project_id` INT UNSIGNED DEFAULT NULL,
+  `priority` VARCHAR(10) DEFAULT 'normal',
+  `action_url` VARCHAR(500) DEFAULT NULL,
+  `dedupe_key` VARCHAR(191) DEFAULT NULL,
   `title` VARCHAR(255) NOT NULL,
   `message` TEXT,
   `data` JSON,
   `is_read` TINYINT(1) DEFAULT 0,
+  `read_at` TIMESTAMP NULL DEFAULT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`)
+  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`),
+  UNIQUE KEY `uq_dedupe` (`user_id`,`dedupe_key`),
+  INDEX `idx_user_unread` (`user_id`,`is_read`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `notification_emails` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `notification_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `to_email` VARCHAR(191) NOT NULL,
+  `subject` VARCHAR(255) NOT NULL,
+  `body_html` MEDIUMTEXT,
+  `status` ENUM('queued','sent','failed','skipped_disabled','skipped_no_config') DEFAULT 'queued',
+  `error` TEXT,
+  `attempts` TINYINT DEFAULT 0,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `sent_at` TIMESTAMP NULL DEFAULT NULL,
+  FOREIGN KEY (`notification_id`) REFERENCES `notifications`(`id`),
+  FOREIGN KEY (`user_id`) REFERENCES `users`(`id`),
+  INDEX `idx_status` (`status`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `access_requests` (
@@ -718,7 +747,7 @@ CREATE TABLE `access_requests` (
 CREATE TABLE `tool_integrations` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `project_id` INT UNSIGNED DEFAULT NULL COMMENT 'NULL = global',
-  `tool_type` ENUM('jira','gitlab','github','onlyoffice','drawio','mpp','slack','teams','ldap','playwright','selenium','cypress','postman','jmeter','zap','deploy_script','jenkins','github_actions','gitlab_ci','docker','kubernetes','ansible') NOT NULL,
+  `tool_type` ENUM('jira','gitlab','github','onlyoffice','drawio','mpp','slack','teams','ldap','playwright','selenium','cypress','postman','jmeter','zap','deploy_script','jenkins','github_actions','gitlab_ci','docker','kubernetes','ansible','smtp') NOT NULL,
   `name` VARCHAR(191) NOT NULL,
   `config` JSON NOT NULL COMMENT 'Tool-specific config',
   `is_active` TINYINT(1) DEFAULT 1,
@@ -812,7 +841,8 @@ INSERT INTO `master_config` (`config_group`,`config_key`,`config_value`,`label`,
 ('app_config','app_name','ProFlow','Application Name',1),
 ('app_config','app_version','2.0','Application Version',2),
 ('app_config','timezone','Asia/Kolkata','Default Timezone',3),
-('app_config','date_format','d-m-Y','Date Format',4);
+('app_config','date_format','d-m-Y','Date Format',4),
+('notification','email_enabled','0','Email Notifications Enabled',1);
 
 -- Default Admin User (password: Admin@123)
 INSERT INTO `users` (`id`,`username`,`email`,`password_hash`,`auth_key`,`role_id`,`full_name`,`designation`,`department`,`status`) VALUES

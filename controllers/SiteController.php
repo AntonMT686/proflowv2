@@ -258,17 +258,15 @@ class SiteController extends Controller
 
     private function createNotification($userId, $type, $title, $message, $data = [])
     {
-        try {
-            Yii::$app->db->createCommand()->insert('notifications', [
-                'user_id' => $userId,
-                'type'    => $type,
-                'title'   => $title,
-                'message' => $message,
-                'data'    => json_encode($data),
-                'is_read' => 0,
-                'created_at' => new \yii\db\Expression('NOW()'),
-            ])->execute();
-        } catch (\Exception $e) {}
+        \app\components\NotificationService::notify([
+            'module'     => 'site',
+            'actorId'    => null, // self-notification: the user who just logged in
+            'event'      => $type,
+            'recipients' => ['users' => [$userId]],
+            'title'      => $title,
+            'message'    => $message,
+            'data'       => $data,
+        ]);
     }
 
     private function logActivity($module, $action, $entityType, $entityId, $description)

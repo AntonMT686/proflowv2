@@ -202,6 +202,39 @@ class DefaultController extends Controller
         try {
             $tc->save(false);
             AuditHelper::log('testing', $action, 'test_case', $tc->id, 'Test case ' . $action . ': ' . $tc->title);
+
+            // Notify the person who must act next
+            if ($action === 'approve' || $action === 'changes_requested') {
+                \app\components\NotificationService::notify([
+                    'module'     => 'testing',
+                    'event'      => $action === 'approve' ? 'case_approved' : 'case_changes_requested',
+                    'entityType' => 'test_case',
+                    'entityId'   => $tc->tc_id,
+                    'projectId'  => $tc->project_id,
+                    'actorId'    => $user->id,
+                    'recipients' => ['users' => [$tc->created_by]],
+                    'title'      => ($action === 'approve' ? 'Test case approved — ' : 'Changes requested — ') . $tc->tc_id,
+                    'message'    => $user->full_name . ($action === 'approve'
+                        ? ' approved your test case "' . $tc->title . '".'
+                        : ' requested changes on "' . $tc->title . '". Comments: ' . Yii::$app->request->post('comments')),
+                    'actionUrl'  => ['default/view', 'id' => $tc->id],
+                    'data'       => ['new_status' => $tc->status],
+                ]);
+            } elseif ($action === 'review') {
+                \app\components\NotificationService::notify([
+                    'module'     => 'testing',
+                    'event'      => 'case_submitted',
+                    'entityType' => 'test_case',
+                    'entityId'   => $tc->tc_id,
+                    'projectId'  => $tc->project_id,
+                    'actorId'    => $user->id,
+                    'recipients' => ['users' => \app\components\NotificationService::usersWithProjectRole($tc->project_id, ['tl', 'pm'])],
+                    'title'      => 'Test case ready for review — ' . $tc->tc_id,
+                    'message'    => $user->full_name . ' submitted "' . $tc->title . '" for review.',
+                    'actionUrl'  => ['default/view', 'id' => $tc->id],
+                    'data'       => ['new_status' => 'under_review'],
+                ]);
+            }
         } catch (\Exception $e) {
             Yii::$app->session->setFlash('error', 'Operation failed: ' . $e->getMessage());
             return $this->redirect(['default/review']);
@@ -307,6 +340,19 @@ class DefaultController extends Controller
                         $defect->defect_id   = 'DEF-' . str_pad($next, 3, '0', STR_PAD_LEFT);
                         $defect->save(false);
                         AuditHelper::log('testing', 'create', 'defect', $defect->id, 'Defect created from failed execution: ' . $defect->defect_id);
+                        \app\components\NotificationService::notify([
+                            'module'     => 'testing',
+                            'event'      => 'defect_created',
+                            'entityType' => 'defect',
+                            'entityId'   => $defect->defect_id,
+                            'projectId'  => $project->id,
+                            'actorId'    => $user->id,
+                            'recipients' => ['users' => \app\components\NotificationService::usersWithProjectRole($project->id, ['tl', 'pm'])],
+                            'title'      => 'New defect ' . $defect->defect_id . ' from failed test',
+                            'message'    => 'A failed execution of ' . ($tc ? $tc->tc_id : 'a test case') . ' created defect "' . $defect->title . '". Please analyze and assign it.',
+                            'actionUrl'  => ['default/view-defect', 'id' => $defect->id],
+                            'data'       => ['new_status' => 'open'],
+                        ]);
                     }
                     $defectId = $defect->id;
                 }
@@ -1057,6 +1103,21 @@ class DefaultController extends Controller
             try {
                 if ($model->save()) {
                     AuditHelper::log('testing', 'create', 'defect', $model->id, 'Created defect: ' . $model->title);
+                    $defectRecipients = \app\components\NotificationService::usersWithProjectRole($project->id, ['tl', 'pm']);
+                    if ($model->assigned_to) $defectRecipients[] = (int)$model->assigned_to;
+                    \app\components\NotificationService::notify([
+                        'module'     => 'testing',
+                        'event'      => 'defect_created',
+                        'entityType' => 'defect',
+                        'entityId'   => $model->defect_id,
+                        'projectId'  => $project->id,
+                        'actorId'    => $user->id,
+                        'recipients' => ['users' => $defectRecipients],
+                        'title'      => 'New defect ' . $model->defect_id,
+                        'message'    => $user->full_name . ' logged defect "' . $model->title . '" (' . $model->severity . '). Please analyze and assign it.',
+                        'actionUrl'  => ['default/view-defect', 'id' => $model->id],
+                        'data'       => ['new_status' => 'open'],
+                    ]);
                     Yii::$app->session->setFlash('success', 'Defect logged successfully.');
                     return $this->redirect(['default/defects']);
                 }
@@ -1148,6 +1209,23 @@ class DefaultController extends Controller
                         $run = TestRun::findOne($runId);
                         if ($run) $run->updateStats();
                     }
+                }
+
+                // Notify the reporter that the fix is ready for retest
+                if ($status === 'fixed' && $defect->reported_by) {
+                    \app\components\NotificationService::notify([
+                        'module'     => 'testing',
+                        'event'      => 'defect_fixed',
+                        'entityType' => 'defect',
+                        'entityId'   => $defect->defect_id,
+                        'projectId'  => $project->id,
+                        'actorId'    => $user->id,
+                        'recipients' => ['users' => [$defect->reported_by]],
+                        'title'      => 'Defect fixed, ready for retest — ' . $defect->defect_id,
+                        'message'    => $user->full_name . ' marked defect "' . $defect->title . '" as fixed. Please retest the linked test case.',
+                        'actionUrl'  => ['default/view-defect', 'id' => $defect->id],
+                        'data'       => ['old_status' => $oldStatus, 'new_status' => 'fixed'],
+                    ]);
                 }
 
                 return $this->asJson(['success' => true, 'ready_for_retest' => $status === 'fixed']);

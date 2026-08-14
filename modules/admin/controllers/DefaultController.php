@@ -538,6 +538,8 @@ class DefaultController extends Controller
                     return $this->testOnlyOffice($config);
                 case 'ldap':
                     return $this->testLdap($config);
+                case 'smtp':
+                    return $this->testSmtp($config);
                 default:
                     return $this->testGeneric($config);
             }
@@ -674,6 +676,38 @@ class DefaultController extends Controller
             return ['success' => true, 'message' => 'LDAP bind successful.'];
         }
         return ['success' => false, 'message' => 'LDAP bind failed. Check host, port, and bind credentials.'];
+    }
+
+    private function testSmtp($config)
+    {
+        if (empty($config['host'])) {
+            return ['success' => false, 'message' => 'SMTP Host is required.'];
+        }
+        // The node email worker owns SMTP delivery — verify through it
+        $base = rtrim(Yii::$app->params['nodeServerUrl'] ?? '', '/');
+        if (!$base) {
+            return ['success' => false, 'message' => 'nodeServerUrl is not configured.'];
+        }
+        $ch = curl_init($base . '/notifications/test-smtp');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode(['config' => $config]),
+        ]);
+        $body = curl_exec($ch);
+        $errno = curl_errno($ch);
+        curl_close($ch);
+        if ($errno) {
+            return ['success' => false, 'message' => 'Node email worker unreachable — start node-app/server.js.'];
+        }
+        $data = json_decode($body, true);
+        if (!is_array($data)) {
+            return ['success' => false, 'message' => 'Unexpected response from the email worker (restart node-app/server.js).'];
+        }
+        return ['success' => !empty($data['success']), 'message' => $data['message'] ?? 'SMTP test completed.'];
     }
 
     private function testGeneric($config)

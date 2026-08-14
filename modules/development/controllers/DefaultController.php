@@ -294,6 +294,25 @@ class DefaultController extends Controller
                     'changed_by' => $user->id, 'changed_at' => new \yii\db\Expression('NOW()'),
                 ])->execute();
                 AuditHelper::log('development', 'status_change', 'dev_task', $dev->id, 'Dev task status: ' . $oldStatus . ' → ' . $status);
+
+                // Notify the assignee when the review loop hands the task back/moves it forward
+                if (in_array($status, ['changes_requested', 'approved', 'merged'], true) && $dev->assigned_to) {
+                    \app\components\NotificationService::notify([
+                        'module'     => 'development',
+                        'event'      => $status,
+                        'entityType' => 'dev_task',
+                        'entityId'   => $dev->dev_id,
+                        'projectId'  => $dev->project_id,
+                        'actorId'    => $user->id,
+                        'recipients' => ['users' => [$dev->assigned_to]],
+                        'title'      => $status === 'changes_requested' ? 'Changes requested on ' . $dev->dev_id
+                            : ($status === 'approved' ? $dev->dev_id . ' approved' : $dev->dev_id . ' merged'),
+                        'message'    => $user->full_name . ' changed "' . $dev->title . '" to ' . str_replace('_', ' ', $status)
+                            . ($notes ? '. Comments: ' . $notes : ''),
+                        'actionUrl'  => ['default/view', 'id' => $dev->id],
+                        'data'       => ['old_status' => $oldStatus, 'new_status' => $status],
+                    ]);
+                }
             } else {
                 AuditHelper::log('development', 'update_notes', 'dev_task', $dev->id, 'Updated notes/checklist on dev task');
             }
@@ -461,6 +480,21 @@ class DefaultController extends Controller
             return ['success' => false, 'error' => $e->getMessage()];
         }
         AuditHelper::log('development', 'add_pr', 'dev_task', $dev->id, 'Recorded pull request: ' . $url);
+
+        // Notify reviewers (TL/PM) that a PR awaits review
+        \app\components\NotificationService::notify([
+            'module'     => 'development',
+            'event'      => 'pr_created',
+            'entityType' => 'dev_task',
+            'entityId'   => $dev->dev_id,
+            'projectId'  => $project->id,
+            'actorId'    => $user->id,
+            'recipients' => ['users' => \app\components\NotificationService::usersWithProjectRole($project->id, ['tl', 'pm'])],
+            'title'      => 'Pull request ready for review — ' . $dev->dev_id,
+            'message'    => $user->full_name . ' recorded a pull request for "' . $dev->title . '". Please review it.',
+            'actionUrl'  => ['default/view', 'id' => $dev->id],
+            'data'       => ['pr_url' => $url, 'new_status' => 'open'],
+        ]);
         return ['success' => true, 'id' => $model->id];
     }
 
@@ -682,6 +716,21 @@ class DefaultController extends Controller
             return ['success' => false, 'error' => $e->getMessage()];
         }
         AuditHelper::log('development', 'create_pr', 'dev_task', $dev->id, 'PR created via API: ' . $pr->pr_url);
+
+        // Notify reviewers (TL/PM) that a PR awaits review
+        \app\components\NotificationService::notify([
+            'module'     => 'development',
+            'event'      => 'pr_created',
+            'entityType' => 'dev_task',
+            'entityId'   => $dev->dev_id,
+            'projectId'  => $dev->project_id,
+            'actorId'    => $user->id,
+            'recipients' => ['users' => \app\components\NotificationService::usersWithProjectRole($dev->project_id, ['tl', 'pm'])],
+            'title'      => 'Pull request ready for review — ' . $dev->dev_id,
+            'message'    => $user->full_name . ' created a pull request for "' . $dev->title . '". Please review it.',
+            'actionUrl'  => ['default/view', 'id' => $dev->id],
+            'data'       => ['pr_url' => $pr->pr_url, 'new_status' => 'open'],
+        ]);
         return ['success' => true, 'pr_url' => $pr->pr_url, 'pr_number' => $pr->pr_number];
     }
 
@@ -707,6 +756,23 @@ class DefaultController extends Controller
         $pr->merged_at = new \yii\db\Expression('NOW()');
         $pr->save(false);
         AuditHelper::log('development', 'merge_pr', 'dev_task', $dev->id, 'PR #' . $pr->id . ' merged by ' . $user->full_name);
+
+        // Notify the assignee — merged work can move to testing
+        if ($dev->assigned_to) {
+            \app\components\NotificationService::notify([
+                'module'     => 'development',
+                'event'      => 'merged',
+                'entityType' => 'dev_task',
+                'entityId'   => $dev->dev_id,
+                'projectId'  => $dev->project_id,
+                'actorId'    => $user->id,
+                'recipients' => ['users' => [$dev->assigned_to]],
+                'title'      => 'Pull request merged — ' . $dev->dev_id,
+                'message'    => $user->full_name . ' merged the pull request for "' . $dev->title . '". The task can move to testing.',
+                'actionUrl'  => ['default/view', 'id' => $dev->id],
+                'data'       => ['pr_url' => $pr->pr_url, 'new_status' => 'merged'],
+            ]);
+        }
         return ['success' => true];
     }
 

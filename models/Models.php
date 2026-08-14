@@ -1013,6 +1013,21 @@ class Notification extends ActiveRecord
 {
     public static function tableName() { return 'notifications'; }
 
+    public function getActor()
+    {
+        return $this->hasOne(User::class, ['id' => 'actor_id']);
+    }
+
+    public function getProject()
+    {
+        return $this->hasOne(Project::class, ['id' => 'project_id']);
+    }
+
+    public function getEmails()
+    {
+        return $this->hasMany(NotificationEmail::class, ['notification_id' => 'id']);
+    }
+
     public static function getUnreadCount($userId)
     {
         return static::find()->where(['user_id' => $userId, 'is_read' => 0])->count();
@@ -1023,6 +1038,44 @@ class Notification extends ActiveRecord
         return static::find()->where(['user_id' => $userId])
             ->orderBy(['created_at' => SORT_DESC])
             ->limit($limit)->all();
+    }
+
+    /**
+     * Priority display metadata (spec §17).
+     */
+    public static function getPriorityMap()
+    {
+        return [
+            'low'      => ['label' => 'Low',      'color' => '#6B7280'],
+            'normal'   => ['label' => 'Normal',   'color' => '#3B4FE8'],
+            'high'     => ['label' => 'High',     'color' => '#D97706'],
+            'critical' => ['label' => 'Critical', 'color' => '#DC2626'],
+        ];
+    }
+
+    public function getPriorityMeta()
+    {
+        $map = self::getPriorityMap();
+        return $map[$this->priority] ?? $map['normal'];
+    }
+
+    /**
+     * Module display metadata for icons in the notification UI.
+     */
+    public static function getModuleIcon($module)
+    {
+        $icons = [
+            'tasks'       => 'fas fa-tasks',
+            'requirement' => 'fas fa-file-alt',
+            'design'      => 'fas fa-pencil-ruler',
+            'development' => 'fas fa-code-branch',
+            'testing'     => 'fas fa-vial',
+            'deployment'  => 'fas fa-rocket',
+            'maintenance' => 'fas fa-tools',
+            'admin'       => 'fas fa-cog',
+            'site'        => 'fas fa-bell',
+        ];
+        return $icons[$module] ?? 'fas fa-bell';
     }
 }
 

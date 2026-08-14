@@ -15,6 +15,7 @@
     "multer": "^2.1.0"
   },
   "optionalDependencies": {
-    "playwright": "^1.49.0"
+    "playwright": "^1.49.0",
+    "nodemailer": "^6.9.16"
   }
 }

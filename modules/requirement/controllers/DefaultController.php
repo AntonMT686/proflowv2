@@ -281,7 +281,7 @@ class DefaultController extends Controller
             $count = count($reqIds);
             $this->sendNotification(
                 $reviewer,
-                'req_review',
+                'review_assigned',
                 'Requirements assigned for review',
                 $count . ' requirement(s) have been assigned to you by ' . $user->full_name . ' for review.',
                 ['req_ids' => $reqIds, 'assigned_by' => $user->id]
@@ -704,36 +704,17 @@ class DefaultController extends Controller
     private function sendNotification($userId, $type, $title, $message, $data = [])
     {
         if (!$userId) return;
-        try {
-            Yii::$app->db->createCommand()->insert('notifications', [
-                'user_id'    => $userId,
-                'type'       => $type,
-                'title'      => $title,
-                'message'    => $message,
-                'data'       => json_encode($data),
-                'is_read'    => 0,
-                'created_at' => new \yii\db\Expression('NOW()'),
-            ])->execute();
-
-            // Send email notification
-            $user = User::findOne($userId);
-            if ($user && $user->email) {
-                try {
-                    Yii::$app->mailer
-                        ->compose(['html' => 'review-assignment-html'], [
-                            'user'        => $user,
-                            'title'       => $title,
-                            'message'     => strip_tags($message),
-                            'data'        => $data,
-                        ])
-                        ->setFrom([Yii::$app->params['supportEmail'] => Yii::$app->name . ' - Notifications'])
-                        ->setTo($user->email)
-                        ->setSubject($title)
-                        ->send();
-                } catch (\Exception $e) {
-                    Yii::error('Failed to send email notification: ' . $e->getMessage());
-                }
-            }
-        } catch (\Exception $e) {}
+        \app\components\NotificationService::notify([
+            'module'     => 'requirement',
+            'event'      => $type,
+            'entityType' => 'requirement',
+            'entityId'   => !empty($data['req_ids']) ? implode(',', $data['req_ids']) : null,
+            'projectId'  => Yii::$app->session->get('current_project_id'),
+            'recipients' => ['users' => [$userId]],
+            'title'      => $title,
+            'message'    => $message,
+            'actionUrl'  => ['default/review'],
+            'data'       => $data,
+        ]);
     }
 }

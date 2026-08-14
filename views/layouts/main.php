@@ -240,17 +240,27 @@ $this->registerCssFile(Url::base() . '/css/proflow.css');
                     <?php if (empty($notifications)): ?>
                     <div class="notif-empty">No new notifications</div>
                     <?php else: ?>
-                    <?php foreach ($notifications as $n): ?>
-                    <a href="#" class="notif-item <?= !$n->is_read ? 'unread' : '' ?>" data-notif-id="<?= $n->id ?>">
-                        <div class="notif-icon"><i class="fas fa-bell"></i></div>
+                    <?php foreach ($notifications as $n):
+                        $notifPm = $n->getPriorityMeta();
+                    ?>
+                    <a href="<?= $n->action_url ? Html::encode($n->action_url) : Url::to(['/notification/index']) ?>" class="notif-item <?= !$n->is_read ? 'unread' : '' ?>" data-notif-id="<?= $n->id ?>">
+                        <div class="notif-icon"><i class="<?= Notification::getModuleIcon($n->module) ?>"></i></div>
                         <div class="notif-body">
-                            <div class="notif-title"><?= Html::encode($n->title) ?></div>
+                            <div class="notif-title">
+                                <?= Html::encode($n->title) ?>
+                                <?php if (in_array($n->priority, ['high', 'critical'], true)): ?>
+                                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:<?= $notifPm['color'] ?>;margin-left:4px" title="<?= $notifPm['label'] ?> priority"></span>
+                                <?php endif; ?>
+                            </div>
                             <div class="notif-message" style="font-size:11px;color:var(--text-muted);margin-top:1px"><?= Html::encode($n->message) ?></div>
                             <div class="notif-time"><?= Yii::$app->formatter->asRelativeTime($n->created_at) ?></div>
                         </div>
                     </a>
                     <?php endforeach; ?>
                     <?php endif; ?>
+                    <div style="border-top:1px solid var(--border-color);padding:8px 16px;text-align:center">
+                        <a href="<?= Url::to(['/notification/index']) ?>" style="font-size:12px;color:var(--pf-primary);text-decoration:none">View all notifications</a>
+                    </div>
                 </div>
             </div>
 

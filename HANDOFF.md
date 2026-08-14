@@ -1,18 +1,31 @@
 # HANDOFF.md — OpenCode Session Continuity
 
 > Read this file at the start of every new development session.
-> Last updated: 2026-08-14 (Development module verification pass)
+> Last updated: 2026-08-14 (Notification Module)
 
 ---
 
 ## Current Development State
 
 ```text
-Current Focus:    Development Module — verification of the Git workspace implementation
-Current Module:   development
-Current Feature:  Git workspace service + Monaco workspace + guided workflow
-Current Status:   Verified — node server restarted, live e2e re-validated 2026-08-14; browser UI click-through pending
+Current Focus:    Notification module — centralized framework (per Proflow_Notification_Module_Implementation.md)
+Current Module:   notifications (cross-cutting)
+Current Feature:  NotificationService, in-app + email queue, node email worker, bell UI + page, module event wiring
+Current Status:   Complete — migration applied, e2e-validated (dedupe, security, email failure matrix), regression clean
 ```
+
+---
+
+## What Was Completed This Session (2026-08-14, Notification Module)
+
+Centralized notification framework per `Proflow_Notification_Module_Implementation.md`; details in `NOTIFICATION_WORKFLOW.md` and CHANGELOG "Notification Module" entry. Summary:
+
+1. **Core** — `components/NotificationService.php` (`notify()`, recipient resolvers reusing `project_members`, dedupe via `uq_dedupe`, fail-safe); `notifications` extended (module/event/entity/actor/project/priority/action_url/dedupe_key/read_at); `notification_emails` queue+log; `NotificationEmail` model; `sql/notification_enhancement_migration.sql` applied (idempotent).
+2. **Email** — `smtp` tool type (Admin → Integrations) + `master_config notification.email_enabled` switch (default off); `mail/notification-html.php`; node worker `node-app/notifications/` (nodemailer optionalDependency, process nudge + 30s poller + test-smtp); statuses queued/sent/failed/skipped_*.
+3. **Integration** — legacy helpers (Task/Site/design/requirement) delegate to the service unchanged; new events in development (pr_created → TL/PM, changes_requested/approved/merged → assignee), testing (case review events, defect_created → TL/PM, defect_fixed → reporter), deployment (awaiting_approval → PMs; deployed/failed via node worker → requester + PMs).
+4. **UI** — `/notification/index` page (filters, read/unread, mark-all, Open→record); bell dropdown navigates to `action_url`, module icons, priority dots, 60s unread poll; `NotificationController` +index/unread/unread-count; read returns action_url.
+
+**Ops note:** after pulling new node-app worker modules, restart `node server.js` — a stale process keeps the port on Windows even when a new instance prints a successful startup log (verify with `/notifications/health` + `/git/health`).
 
 ---
 

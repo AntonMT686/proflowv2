@@ -1,7 +1,23 @@
 # TODO.md — Development Progress Tracker
 
 > Updated whenever work is completed or new tasks are identified.
-> Last updated: 2026-08-14
+> Last updated: 2026-08-14 (Notification Module)
+
+---
+
+## Completed (latest first)
+
+### Notification Module — Centralized Framework — 2026-08-14
+
+- [x] Central `NotificationService` — event validation, recipient resolution (project_members-based), dedupe (`uq_dedupe`), fail-safe email queueing
+- [x] `notifications` event model columns + indexes; `notification_emails` queue/delivery log; idempotent migration applied
+- [x] Email channel — `smtp` integration type, `notification.email_enabled` master switch, generic template, node worker (nodemailer, optional), delivery statuses incl. skipped_*
+- [x] Legacy notification helpers delegate to the service (task/site/design/requirement) — backward compatible
+- [x] New events — development (PR/review/merge), testing (case review, defect created/fixed), deployment (awaiting_approval, deployed/failed via node worker)
+- [x] Notification page + upgraded bell (navigation to action URL, unread poll) + APIs (read/unread/mark-all/unread-count)
+- [x] E2E validation — dedupe, security (cross-user no-op), email failure matrix, regression 200s; `NOTIFICATION_WORKFLOW.md` written
+
+### Earlier — 2026-08-14
 
 ---
 

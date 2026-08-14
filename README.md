@@ -12,6 +12,7 @@ ProFlow is a comprehensive project management application covering the full soft
 - **Role-Based Access** — 8 roles (Admin, PM, TL, Developer, Tester, BA, Designer, Guest) with project-level overrides
 - **Multi-Project** — Users can work across multiple projects with different roles
 - **Full Traceability** — End-to-end linking from requirements → designs → development → testing → deployment
+- **Centralized Notifications** — Event-driven in-app notifications (mandatory) + configurable email channel with delivery tracking
 - **OnlyOffice Integration** — In-document requirement tagging and editing
 - **draw.io Diagrams** — Embedded diagram editor for design artifacts
 - **Document Generation** — DOCX and PDF export for reports and design documents
@@ -105,6 +106,7 @@ proflow/
 | [CHANGELOG.md](CHANGELOG.md) | Project change history |
 | [SETUP.md](SETUP.md) | Installation and development guide |
 | [PROFLOW_DOCUMENTATION.md](PROFLOW_DOCUMENTATION.md) | Detailed module workflows and role permissions |
+| [NOTIFICATION_WORKFLOW.md](NOTIFICATION_WORKFLOW.md) | Notification architecture, events, email, and integration guide |
 
 ---
 

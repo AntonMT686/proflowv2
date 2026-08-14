@@ -213,6 +213,47 @@ class GitConfig extends \yii\db\ActiveRecord
 
 
 /**
+ * NotificationEmail Model — email delivery queue + log for notifications
+ */
+class NotificationEmail extends \yii\db\ActiveRecord
+{
+    public static function tableName() { return 'notification_emails'; }
+
+    public function getNotification()
+    {
+        return $this->hasOne(Notification::class, ['id' => 'notification_id']);
+    }
+
+    public function getUser()
+    {
+        return $this->hasOne(User::class, ['id' => 'user_id']);
+    }
+
+    public static function getStatusOptions()
+    {
+        return [
+            'queued'             => 'Queued',
+            'sent'               => 'Sent',
+            'failed'             => 'Failed',
+            'skipped_disabled'   => 'Not Sent — Email Disabled',
+            'skipped_no_config'  => 'Not Sent — SMTP Not Configured',
+        ];
+    }
+
+    public function getStatusBadge()
+    {
+        $colors = [
+            'queued' => 'warning', 'sent' => 'success', 'failed' => 'danger',
+            'skipped_disabled' => 'secondary', 'skipped_no_config' => 'secondary',
+        ];
+        $labels = self::getStatusOptions();
+        $color = $colors[$this->status] ?? 'secondary';
+        return '<span class="badge bg-' . $color . '">' . ($labels[$this->status] ?? $this->status) . '</span>';
+    }
+}
+
+
+/**
  * DeploymentConfig Model - Environment configuration for deployments
  */
 class DeploymentConfig extends \yii\db\ActiveRecord
@@ -457,6 +498,8 @@ class ToolIntegration extends \yii\db\ActiveRecord
             'docker'    => ['label' => 'Docker',           'icon' => 'fab fa-docker',        'color' => '#0DB7ED'],
             'kubernetes' => ['label' => 'Kubernetes',      'icon' => 'fas fa-dharmachakra',  'color' => '#326CE5'],
             'ansible'   => ['label' => 'Ansible',          'icon' => 'fas fa-network-wired', 'color' => '#EE0000'],
+            // Notification email (notification module — SMTP relay for the email queue)
+            'smtp'      => ['label' => 'SMTP (Email)',     'icon' => 'fas fa-envelope',      'color' => '#C42828'],
         ];
     }
 
@@ -561,6 +604,15 @@ class ToolIntegration extends \yii\db\ActiveRecord
             'ansible' => [
                 ['key' => 'workDir',    'label' => 'Playbook Directory',  'type' => 'text', 'required' => false, 'placeholder' => 'Path on the Node server'],
                 ['key' => 'inventory',  'label' => 'Inventory File',      'type' => 'text', 'required' => false, 'placeholder' => 'hosts.ini'],
+            ],
+            'smtp' => [
+                ['key' => 'host',       'label' => 'SMTP Host',           'type' => 'text',   'required' => true,  'placeholder' => 'smtp.example.com'],
+                ['key' => 'port',       'label' => 'SMTP Port',           'type' => 'number', 'required' => true,  'placeholder' => '587'],
+                ['key' => 'encryption', 'label' => 'Encryption (none/tls/ssl)', 'type' => 'text', 'required' => false, 'placeholder' => 'tls'],
+                ['key' => 'username',   'label' => 'SMTP Username',       'type' => 'text',   'required' => false, 'placeholder' => 'user@example.com'],
+                ['key' => 'password',   'label' => 'SMTP Password',       'type' => 'password', 'required' => false, 'placeholder' => 'SMTP password or app password'],
+                ['key' => 'fromEmail',  'label' => 'From Email',          'type' => 'text',   'required' => true,  'placeholder' => 'noreply@example.com'],
+                ['key' => 'fromName',   'label' => 'From Name',           'type' => 'text',   'required' => false, 'placeholder' => 'ProFlow Notifications'],
             ],
         ];
         return $fields[$toolType] ?? [];

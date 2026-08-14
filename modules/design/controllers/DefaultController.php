@@ -1384,19 +1384,20 @@ class DefaultController extends Controller
     private function sendNotification($userId, $type, $title, $message, $data = [])
     {
         if (!$userId) return;
-        try {
-            Yii::$app->db->createCommand()->insert('notifications', [
-                'user_id'    => $userId,
-                'type'       => $type,
-                'title'      => $title,
-                'message'    => $message,
-                'data'       => json_encode($data),
-                'is_read'    => 0,
-                'created_at' => new \yii\db\Expression('NOW()'),
-            ])->execute();
-        } catch (\Exception $e) {
-            // Silently fail - notification is not critical
-        }
+        \app\components\NotificationService::notify([
+            'module'     => 'design',
+            'event'      => $type,
+            'entityType' => isset($data['artifact_id']) ? 'design_artifact' : 'display_design',
+            'entityId'   => $data['artifact_id'] ?? ($data['design_id'] ?? null),
+            'projectId'  => Yii::$app->session->get('current_project_id'),
+            'recipients' => ['users' => [$userId]],
+            'title'      => $title,
+            'message'    => $message,
+            'actionUrl'  => isset($data['artifact_id'])
+                ? ['default/artifact-view', 'id' => $data['artifact_id']]
+                : (isset($data['design_id']) ? ['default/view', 'id' => $data['design_id']] : null),
+            'data'       => $data,
+        ]);
     }
 
     private function notifyDesignTeam($projectId, $excludeUserId, $type, $title, $message, $data = [])

@@ -1199,14 +1199,18 @@ class TaskController extends Controller
     private function sendNotification($userId, $type, $title, $message, $data = [])
     {
         if (!$userId) return;
-        Yii::$app->db->createCommand()->insert('notifications', [
-            'user_id'    => $userId,
-            'type'       => $type,
+        $taskId = $data['task_id'] ?? null;
+        \app\components\NotificationService::notify([
+            'module'     => 'tasks',
+            'event'      => $type,
+            'entityType' => 'task',
+            'entityId'   => $taskId,
+            'projectId'  => Yii::$app->session->get('current_project_id'),
+            'recipients' => ['users' => [$userId]],
             'title'      => $title,
             'message'    => $message,
-            'data'       => json_encode($data),
-            'is_read'    => 0,
-            'created_at' => new \yii\db\Expression('NOW()'),
-        ])->execute();
+            'actionUrl'  => $taskId ? ['task/view', 'id' => $taskId] : null,
+            'data'       => $data,
+        ]);
     }
 }
